@@ -6,7 +6,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { transfer } from "../src/transfer";
 import { hold, commitHold, rollbackHold } from "../src/hold";
-import { KontoInsufficientFundsError } from "../src/errors";
+import { KontoDuplicateTransactionError, KontoInsufficientFundsError } from "../src/errors";
 import { getBalance } from "../src/read";
 
 describe("Konto Escrow Engine - Pathological Benchmark", () => {
@@ -260,5 +260,39 @@ describe("Konto Escrow Engine - Pathological Benchmark", () => {
 
     expect(restoredAlice.balance).toBe(1000n);
     expect(restoredBob.balance).toBe(0n);
+  });
+
+  it.each(["EQUITY", "LIABILITY", "REVENUE"])("commits a hold on an %s account beyond its balance", async (type) => {
+    const { bob } = await createFundedAccounts();
+    const sender = uuidv4();
+    await sql`INSERT INTO konto_accounts (id, name, currency, account_type) VALUES (${sender}, ${type + sender}, 'INR', ${type})`;
+
+    const { holdId } = await hold(sql as any, { accountId: sender, recipientId: bob, amount: 300n });
+    await commitHold(sql as any, holdId);
+
+    expect((await getBalance(sql as any, sender)).balance).toBe(-300n);
+    expect((await getBalance(sql as any, bob)).balance).toBe(300n);
+  });
+
+  it("rejects committing a hold that an ASSET account can no longer cover", async () => {
+    const { alice, bob, bank } = await createFundedAccounts(1000n);
+    const { holdId } = await hold(sql as any, { accountId: alice, recipientId: bob, amount: 600n });
+    // The engine itself would not let this happen.
+    await sql.begin(async (tx) => {
+      const [journal] = await tx`INSERT INTO konto_journals (account_id) VALUES (${alice}) RETURNING id`;
+      await tx`INSERT INTO konto_entries (journal_id, account_id, amount) VALUES (${journal!.id}, ${alice}, -500), (${journal!.id}, ${bank}, 500)`;
+    });
+
+    await expect(commitHold(sql as any, holdId)).rejects.toThrow(KontoInsufficientFundsError);
+  });
+
+  it("rejects all but one of several simultaneous holds with the same key", async () => {
+    const { alice, bob } = await createFundedAccounts(1000n);
+    const results = await Promise.allSettled(Array.from({ length: 5 }, () =>
+      hold(sql as any, { accountId: alice, recipientId: bob, amount: 50n, idempotencyKey: "simultaneous" })));
+
+    const rejected = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
+    expect(rejected).toHaveLength(4);
+    for (const r of rejected) expect(r.reason).toBeInstanceOf(KontoDuplicateTransactionError);
   });
 });
