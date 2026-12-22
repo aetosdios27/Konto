@@ -43,7 +43,7 @@ server.tool(
   "konto_get_balance",
   "Retrieve the full balance breakdown for an account, including gross ledger balance, available (liquid) balance after holds, and active hold details.",
   {
-    accountId: z.string().uuid().describe("The UUID of the account to query."),
+    accountId: z.guid().describe("The UUID of the account to query."),
   },
   { readOnlyHint: true },
   async ({ accountId }) => {
@@ -70,8 +70,7 @@ server.tool(
   "Retrieve paginated journal entries (transaction history) for an account. Each journal contains its constituent entry legs with amounts.",
   {
     accountId: z
-      .string()
-      .uuid()
+      .guid()
       .describe("The UUID of the account to query journals for."),
     limit: z
       .number()
@@ -81,8 +80,7 @@ server.tool(
       .optional()
       .describe("Maximum number of journals to return. Default 25, max 100."),
     cursorId: z
-      .string()
-      .uuid()
+      .guid()
       .optional()
       .describe("Optional journal UUID to paginate after."),
   },
@@ -120,8 +118,7 @@ server.tool(
       .optional()
       .describe("Account type to filter by."),
     cursorId: z
-      .string()
-      .uuid()
+      .guid()
       .optional()
       .describe("Optional account UUID to paginate after."),
   },
@@ -150,15 +147,13 @@ server.tool(
   "List all currently active (PENDING, non-expired) holds across the ledger, or for a specific account.",
   {
     accountId: z
-      .string()
-      .uuid()
+      .guid()
       .optional()
       .describe(
         "Optional account UUID to filter holds. If omitted, returns all active holds.",
       ),
     cursorId: z
-      .string()
-      .uuid()
+      .guid()
       .optional()
       .describe("Optional hold UUID to paginate after."),
   },
@@ -198,13 +193,12 @@ server.tool(
   "Stage a double-entry transfer intent. Validates zero-sum constraint and account existence. Does NOT execute — returns a StagedIntent requiring human cryptographic approval.",
   {
     accountId: z
-      .string()
-      .uuid()
+      .guid()
       .describe("The primary account UUID initiating this transfer."),
     entries: z
       .array(
         z.object({
-          accountId: z.string().uuid().describe("Account UUID for this leg."),
+          accountId: z.guid().describe("Account UUID for this leg."),
           amount: z
             .string()
             .describe(
@@ -215,7 +209,7 @@ server.tool(
       .min(2)
       .describe("The entry legs of the transfer. Must be zero-sum."),
     metadata: z
-      .record(z.unknown())
+      .record(z.string(), z.unknown())
       .optional()
       .describe("Optional structured metadata for the journal entry."),
   },
@@ -248,11 +242,10 @@ server.tool(
   "Stage a hold commitment intent. Validates the hold exists and is PENDING. Does NOT execute — returns a StagedIntent requiring human cryptographic approval.",
   {
     holdId: z
-      .string()
-      .uuid()
+      .guid()
       .describe("The UUID of the PENDING hold to commit."),
     metadata: z
-      .record(z.unknown())
+      .record(z.string(), z.unknown())
       .optional()
       .describe("Optional metadata for the resulting journal entry."),
   },
@@ -284,8 +277,7 @@ server.tool(
   "Stage a hold rollback intent. Validates the hold exists and is PENDING. Does NOT execute — returns a StagedIntent requiring human cryptographic approval.",
   {
     holdId: z
-      .string()
-      .uuid()
+      .guid()
       .describe("The UUID of the PENDING hold to roll back."),
   },
   { idempotentHint: true },
