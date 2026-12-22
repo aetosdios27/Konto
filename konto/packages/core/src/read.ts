@@ -149,13 +149,13 @@ export async function getJournals(
   `;
 
   const rows = z.array(z.object({
-    id: z.string().uuid(),
+    id: z.guid(),
     description: z.string().nullable(),
     metadata: jsonSchema,
     idempotency_key: z.string().nullable(),
     created_at: z.coerce.date(),
     entries: z.array(z.object({
-      accountId: z.string().uuid(),
+      accountId: z.guid(),
       amount: z.string().regex(/^-?\d+$/),
     })),
   })).parse(journals);

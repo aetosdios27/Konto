@@ -88,17 +88,17 @@
   },
   "devDependencies": {
     "@konto-ledger/core": "workspace:^",
-    "@prisma/adapter-pg": "7.8.0",
-    "@prisma/client": "^7.8.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "^7.10.1",
     "@types/node": "^22",
     "@types/pg": "^8.15.0",
     "@types/ws": "^8.18.0",
     "drizzle-orm": "^0.45.2",
     "pg": "^8.16.0",
-    "prisma": "7.8.0",
+    "prisma": "7.10.1",
     "tsup": "^8.5.1",
     "typescript": "^5.9.2",
-    "vitest": "^2.1.9",
-    "ws": "^8.20.0"
+    "vitest": "^4.1.12",
+    "ws": "^8.23.4"
   }
 }

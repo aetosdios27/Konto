@@ -42,7 +42,7 @@
   },
   "dependencies": {
     "@konto-ledger/types": "workspace:^",
-    "zod": "^3.25.76"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "^11.14.0",
@@ -52,7 +52,7 @@
     "testcontainers": "^11.14.0",
     "tsup": "^8.3.0",
     "typescript": "^5.6.0",
-    "uuid": "^11.1.0",
-    "vitest": "^2.1.9"
+    "uuid": "^11.1.1",
+    "vitest": "^4.1.12"
   }
 }

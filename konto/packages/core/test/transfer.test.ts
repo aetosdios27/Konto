@@ -11,6 +11,7 @@ import {
   KontoDuplicateTransactionError,
   KontoInvalidEntryError,
 } from "../src/errors";
+import { getJournals } from "../src/read";
 
 describe("Konto Core Engine", () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -230,6 +231,18 @@ describe("Konto Core Engine", () => {
       accountId: a.toUpperCase(),
       entries: [{ accountId: a.toUpperCase(), amount: -1n }, { accountId: b, amount: 1n }],
     })).resolves.toHaveProperty("journalId");
+  });
+
+  it("accepts any id that PostgreSQL does, not only RFC 9562 ones", async () => {
+    const { a } = await setupAccounts(100n);
+    const id = "00000000-0000-0000-0000-000000000001";
+    await sql`INSERT INTO konto_accounts (id, name, currency) VALUES (${id}, 'genesis', 'INR')`;
+
+    await expect(transfer(sql as any, {
+      accountId: a,
+      entries: [{ accountId: a, amount: -1n }, { accountId: id, amount: 1n }],
+    })).resolves.toHaveProperty("journalId");
+    expect(await getJournals(sql as any, id)).toHaveLength(1);
   });
 
   it("rejects an account listed twice, also when it is spelled in two ways", async () => {

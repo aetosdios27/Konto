@@ -144,7 +144,7 @@ export async function commitHoldInTx(
   holdId: string,
   metadata?: unknown,
 ): Promise<{ journalId: string }> {
-  const parsedMetadata = z.record(jsonSchema).parse(metadata ?? {});
+  const parsedMetadata = z.record(z.string(), jsonSchema).parse(metadata ?? {});
 
   const log = getKontoLogger();
   log.debug("commitHold: beginning", { holdId });

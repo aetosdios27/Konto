@@ -9,18 +9,18 @@
     "postinstall": "fumadocs-mdx"
   },
   "dependencies": {
-    "fumadocs-core": "latest",
-    "fumadocs-ui": "latest",
-    "next": "16.2.4",
+    "fumadocs-core": "^16.8.2",
+    "fumadocs-ui": "^16.8.2",
+    "next": "16.5.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "zod": "latest"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/node": "latest",
     "@types/react": "latest",
     "@types/react-dom": "latest",
-    "fumadocs-mdx": "latest",
+    "fumadocs-mdx": "^14.3.1",
     "typescript": "latest",
     "tailwindcss": "latest",
     "@tailwindcss/postcss": "latest"

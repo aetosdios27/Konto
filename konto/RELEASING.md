@@ -4,15 +4,9 @@ This guide details the release procedure, package publishing sequence, git taggi
 
 ---
 
-## 1. Important Note on Release Workflow Location
+## 1. What GitHub Actions Does
 
-> [!WARNING]
-> GitHub Actions only discovers workflows placed in `.github/workflows/` at the **git repository root**.
-> The workflow is currently located in the monorepo subdirectory at `konto/.github/workflows/release.yml`. Because the git root is the parent directory (`/home/aetos/dev/personal/Konto`), GitHub does not detect or trigger this workflow (confirmed via `gh workflow list --repo aetosdios27/Konto`).
-
-You have two options:
-1. **Option A (Recommended for automated CI/CD)**: Move `konto/.github/workflows/release.yml` to `.github/workflows/release.yml` at the git root, and configure `defaults.run.working-directory: konto` across jobs.
-2. **Option B (Manual publishing)**: Publish directly from the developer machine using the verified sequence below.
+`.github/workflows/ci.yml`, at the root of the repository, runs type checks, lint, the build and the tests on every pull request and on `main`. It does not publish. Publishing is done by hand, as below.
 
 ---
 

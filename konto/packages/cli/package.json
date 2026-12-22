@@ -54,7 +54,7 @@
     "postgres": "^3.4.5"
   },
   "peerDependencies": {
-    "zod": "^3.25.76"
+    "zod": "^3.25.76 || ^4.0.0"
   },
   "devDependencies": {
     "@konto-ledger/core": "workspace:^",
@@ -63,7 +63,7 @@
     "testcontainers": "^11.14.0",
     "tsup": "^8.3.0",
     "typescript": "^5.6.0",
-    "vitest": "^2.1.9",
-    "zod": "^3.25.76"
+    "vitest": "^4.1.12",
+    "zod": "^4.6.6"
   }
 }

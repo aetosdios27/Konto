@@ -7,14 +7,14 @@
   "scripts": {
     "dev": "bun run src/index.ts",
     "build:binary": "bun build ./src/index.ts --compile --outfile dist/konto-mcp",
-    "typecheck": "bun x tsc --noEmit"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.12.1",
     "@konto-ledger/core": "workspace:*",
     "@konto-ledger/types": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "postgres": "^3.4.9",
-    "zod": "^3.24.3"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
