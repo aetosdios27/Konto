@@ -51,24 +51,16 @@ export async function transferInTx(
   // 2. Zero-sum and edge-case check before any DB round-trip
   assertValidEntries(parsed.entries);
 
-  // 3. Deterministic lock order
-  const accountIds = sortedUniqueIds(parsed.entries);
+  // 3. Deterministic lock order. The owner is locked along with the others: inserting the
+  // journal locks it anyway, through the foreign key, and by then it would be out of order.
+  const entryIds = new Set(parsed.entries.map((e) => e.accountId));
+  const accountIds = sortedUniqueIds([{ accountId: parsed.accountId }, ...parsed.entries]);
 
   // 4. Execute atomic transaction
   const log = getKontoLogger();
   log.debug("transfer: beginning transaction", { accountId: parsed.accountId, entryCount: parsed.entries.length });
 
-  // 5. Idempotency check scoped to account
-  if (parsed.idempotencyKey) {
-    const existing = await tx<{ id: string }[]>`
-      SELECT id FROM konto_journals
-      WHERE account_id = ${parsed.accountId} AND idempotency_key = ${parsed.idempotencyKey}
-      LIMIT 1
-    `;
-    if (existing.length > 0) throw new KontoDuplicateTransactionError();
-  }
-
-  // 6. Pessimistic locks (Lexicographically sorted to mathematically prevent deadlocks)
+  // 5. Pessimistic locks (Lexicographically sorted to mathematically prevent deadlocks)
   const lockStart = performance.now();
   const locked = await tx<{ id: string, currency: string, account_type: string }[]>`
     SELECT id, currency, account_type FROM konto_accounts
@@ -84,8 +76,19 @@ export async function transferInTx(
     throw new Error(`konto: accounts not found: ${missing.join(", ")}`);
   }
 
+  // 6. Idempotency check scoped to the owner. Under its lock, a simultaneous request with
+  // the same key has either committed, and is seen here, or not begun.
+  if (parsed.idempotencyKey !== undefined) {
+    const existing = await tx<{ id: string }[]>`
+      SELECT id FROM konto_journals
+      WHERE account_id = ${parsed.accountId} AND idempotency_key = ${parsed.idempotencyKey}
+      LIMIT 1
+    `;
+    if (existing.length > 0) throw new KontoDuplicateTransactionError();
+  }
+
   // Check currency match
-  const currencies = new Set(locked.map((r) => r.currency));
+  const currencies = new Set(locked.filter((r) => entryIds.has(r.id)).map((r) => r.currency));
   if (currencies.size > 1) {
     throw new Error("konto: cross-currency transfers are not currently supported");
   }

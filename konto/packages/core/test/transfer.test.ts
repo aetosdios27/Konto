@@ -188,4 +188,73 @@ describe("Konto Core Engine", () => {
     expect(BigInt(aliceRow.bal)).toBe(4500n);
     expect(BigInt(bobRow.bal)).toBe(500n);
   });
+
+  it("does not deadlock when the owner is not one of the entries", async () => {
+    const { a, b, external } = await setupAccounts(3000n);
+    const c = uuidv4();
+    await sql`INSERT INTO konto_accounts (id, name, currency) VALUES (${c}, ${"Carol-" + c}, 'INR')`;
+    for (const accountId of [b, c]) {
+      await transfer(sql as any, {
+        accountId: external,
+        entries: [{ accountId: external, amount: -3000n }, { accountId, amount: 3000n }],
+      });
+    }
+
+    // Each account is the owner of transfers between the other two.
+    const ids = [a, b, c];
+    const results = await Promise.allSettled(Array.from({ length: 150 }, (_, i) => {
+      const [owner, from, to] = [ids[i % 3]!, ids[(i + 1) % 3]!, ids[(i + 2) % 3]!];
+      return transfer(sql as any, {
+        accountId: owner,
+        entries: [{ accountId: from, amount: -1n }, { accountId: to, amount: 1n }],
+      });
+    }));
+
+    expect(results.filter((r) => r.status === "rejected").map((r) => (r as PromiseRejectedResult).reason.message)).toEqual([]);
+  });
+
+  it("allows an owner with another currency, as it takes no part in the transfer", async () => {
+    const { a, b } = await setupAccounts(100n);
+    const owner = uuidv4();
+    await sql`INSERT INTO konto_accounts (id, name, currency) VALUES (${owner}, ${"Owner-" + owner}, 'USD')`;
+
+    await expect(transfer(sql as any, {
+      accountId: owner,
+      entries: [{ accountId: a, amount: -1n }, { accountId: b, amount: 1n }],
+    })).resolves.toHaveProperty("journalId");
+  });
+
+  it("accepts an owner and a debit spelled in upper case", async () => {
+    const { a, b } = await setupAccounts(100n);
+    await expect(transfer(sql as any, {
+      accountId: a.toUpperCase(),
+      entries: [{ accountId: a.toUpperCase(), amount: -1n }, { accountId: b, amount: 1n }],
+    })).resolves.toHaveProperty("journalId");
+  });
+
+  it("rejects an account listed twice, also when it is spelled in two ways", async () => {
+    const { a, b } = await setupAccounts(100n);
+    await expect(transfer(sql as any, {
+      accountId: a,
+      entries: [
+        { accountId: a, amount: -100n },
+        { accountId: b, amount: 50n },
+        { accountId: b.toUpperCase(), amount: 50n },
+      ],
+    })).rejects.toThrow("duplicate account id");
+  });
+
+  it.each(["simultaneous", ""])("rejects all but one of several simultaneous transfers with the key %j", async (idempotencyKey) => {
+    const { a, b } = await setupAccounts(1000n);
+    const results = await Promise.allSettled(Array.from({ length: 5 }, () =>
+      transfer(sql as any, {
+        accountId: a,
+        idempotencyKey,
+        entries: [{ accountId: a, amount: -50n }, { accountId: b, amount: 50n }],
+      })));
+
+    const rejected = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
+    expect(rejected).toHaveLength(4);
+    for (const r of rejected) expect(r.reason).toBeInstanceOf(KontoDuplicateTransactionError);
+  });
 });

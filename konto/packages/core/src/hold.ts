@@ -36,16 +36,6 @@ export async function hold(
   log.debug("hold: beginning transaction", { accountId: parsed.accountId, recipientId: parsed.recipientId, amount: parsed.amount.toString() });
 
   return db.begin(async (tx) => {
-    // Idempotency check scoped to account
-    if (parsed.idempotencyKey) {
-      const existing = await tx<{ id: string }[]>`
-        SELECT id FROM konto_holds
-        WHERE account_id = ${parsed.accountId} AND idempotency_key = ${parsed.idempotencyKey}
-        LIMIT 1
-      `;
-      if (existing.length > 0) throw new KontoDuplicateTransactionError();
-    }
-
     // Lock accounts pessimistically in lexicographical order to prevent deadlocks
     const accountIds = sortedUniqueIds([parsed.accountId, parsed.recipientId]);
     const locked = await tx<{ id: string, currency: string, account_type: string }[]>`
@@ -57,6 +47,17 @@ export async function hold(
 
     if (locked.length !== accountIds.length) {
       throw new Error(`konto: accounts not found for hold`);
+    }
+
+    // Idempotency check scoped to account, under its lock so that simultaneous requests
+    // with the same key see each other
+    if (parsed.idempotencyKey !== undefined) {
+      const existing = await tx<{ id: string }[]>`
+        SELECT id FROM konto_holds
+        WHERE account_id = ${parsed.accountId} AND idempotency_key = ${parsed.idempotencyKey}
+        LIMIT 1
+      `;
+      if (existing.length > 0) throw new KontoDuplicateTransactionError();
     }
 
     // Check currency match
@@ -172,8 +173,8 @@ export async function commitHoldInTx(
   ]);
 
   // Pessimistic locks for the affected accounts
-  const locked = await tx<{ id: string }[]>`
-    SELECT id FROM konto_accounts
+  const locked = await tx<{ id: string; account_type: string }[]>`
+    SELECT id, account_type FROM konto_accounts
     WHERE id = ANY(${accountIds}::uuid[])
     ORDER BY id
     FOR UPDATE
@@ -213,8 +214,11 @@ export async function commitHoldInTx(
       ) h ON true
   `;
 
+  // The same floor as in hold() and transfer(): only ASSET and EXPENSE accounts have one.
   const currentBalance = rows[0] ? BigInt(rows[0].balance) : 0n;
-  if (currentBalance < amountBig) {
+  const senderType = locked.find((r) => r.id === internalHold.account_id)?.account_type;
+  const hasFloor = senderType !== "LIABILITY" && senderType !== "EQUITY" && senderType !== "REVENUE";
+  if (hasFloor && currentBalance < amountBig) {
     throw new KontoInsufficientFundsError();
   }
 

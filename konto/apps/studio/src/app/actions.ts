@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { executeIntent, rejectIntent, transfer, hold, commitHold, rollbackHold } from "@konto-ledger/core";
+import type { TransferPayload } from "@konto-ledger/core";
 import { sql } from "@/lib/db";
 import { randomUUID } from "crypto";
 
@@ -56,7 +57,7 @@ export async function createAccountAction(name: string, currency: string, accoun
         { accountId: actualGenesisId, amount: -BigInt(initialBalance) },
         { accountId: id, amount: BigInt(initialBalance) }
       ];
-      await transfer(sql, { entries, idempotencyKey: randomUUID() });
+      await transfer(sql, { accountId: id, entries, idempotencyKey: randomUUID() } satisfies TransferPayload);
     }
 
     revalidatePath("/");
@@ -74,7 +75,9 @@ export async function executeDirectTransferAction(
 ) {
   try {
     const entriesWithBigInt = entries.map(e => ({ accountId: e.accountId, amount: BigInt(e.amount) }));
-    await transfer(sql, { entries: entriesWithBigInt, idempotencyKey });
+    const sender = entriesWithBigInt.find(e => e.amount < 0n);
+    if (!sender) return { success: false, error: "A transfer needs a sender" };
+    await transfer(sql, { accountId: sender.accountId, entries: entriesWithBigInt, idempotencyKey } satisfies TransferPayload);
     revalidatePath("/");
     revalidatePath("/accounts");
     revalidatePath("/transfers");
