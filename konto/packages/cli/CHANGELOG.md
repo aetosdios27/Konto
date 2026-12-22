@@ -1,5 +1,19 @@
 # @konto-ledger/cli
 
+## 0.3.0
+
+### Minor Changes
+
+- 2df0623: - The core uses Zod 4, which fixes GHSA-mrhx-c7xc-m3w5. The `ZodError` thrown for an invalid payload, and the exported schemas, are now those of Zod 4. Metadata must be plain objects: an instance of a class is rejected, so spread it first.
+  - `konto.config.ts` can be written with Zod 3 or Zod 4.
+
+### Patch Changes
+
+- 80d689d: - Two transfers no longer deadlock because the owner of one is not among its entries' accounts.
+  - `commitHold` applies the same balance floor as `hold`, which `EQUITY`, `LIABILITY` and `REVENUE` accounts do not have.
+  - Account ids may be in upper case. A debit from one was refused for insufficient funds.
+  - Simultaneous requests with the same idempotency key get `KontoDuplicateTransactionError` instead of a unique violation from PostgreSQL.
+
 ## 0.2.0
 
 ### Minor Changes

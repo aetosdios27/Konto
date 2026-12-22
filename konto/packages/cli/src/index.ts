@@ -1,3 +1,4 @@
+import { version } from "../package.json";
 import "dotenv/config";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -65,6 +66,6 @@ cli
   });
 
 cli.help();
-cli.version("0.2.0");
+cli.version(version);
 
 cli.parse();
