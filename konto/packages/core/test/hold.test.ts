@@ -286,10 +286,10 @@ describe("Konto Escrow Engine - Pathological Benchmark", () => {
     await expect(commitHold(sql as any, holdId)).rejects.toThrow(KontoInsufficientFundsError);
   });
 
-  it("rejects all but one of several simultaneous holds with the same key", async () => {
+  it.each(["simultaneous", ""])("rejects all but one of several simultaneous holds with the key %j", async (idempotencyKey) => {
     const { alice, bob } = await createFundedAccounts(1000n);
     const results = await Promise.allSettled(Array.from({ length: 5 }, () =>
-      hold(sql as any, { accountId: alice, recipientId: bob, amount: 50n, idempotencyKey: "simultaneous" })));
+      hold(sql as any, { accountId: alice, recipientId: bob, amount: 50n, idempotencyKey })));
 
     const rejected = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
     expect(rejected).toHaveLength(4);

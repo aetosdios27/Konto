@@ -30,7 +30,7 @@ function assertValidEntries(
 }
 
 function sortedUniqueIds(entries: { accountId: string }[]): string[] {
-  return [...new Set(entries.map((e) => e.accountId.toLowerCase()))].sort();
+  return [...new Set(entries.map((e) => e.accountId))].sort();
 }
 
 // ── transfer ───────────────────────────────────────────────────────────────
@@ -53,7 +53,7 @@ export async function transferInTx(
 
   // 3. Deterministic lock order. The owner is locked along with the others: inserting the
   // journal locks it anyway, through the foreign key, and by then it would be out of order.
-  const entryIds = new Set(parsed.entries.map((e) => e.accountId.toLowerCase()));
+  const entryIds = new Set(parsed.entries.map((e) => e.accountId));
   const accountIds = sortedUniqueIds([{ accountId: parsed.accountId }, ...parsed.entries]);
 
   // 4. Execute atomic transaction
@@ -78,7 +78,7 @@ export async function transferInTx(
 
   // 6. Idempotency check scoped to the owner. Under its lock, a simultaneous request with
   // the same key has either committed, and is seen here, or not begun.
-  if (parsed.idempotencyKey) {
+  if (parsed.idempotencyKey !== undefined) {
     const existing = await tx<{ id: string }[]>`
       SELECT id FROM konto_journals
       WHERE account_id = ${parsed.accountId} AND idempotency_key = ${parsed.idempotencyKey}

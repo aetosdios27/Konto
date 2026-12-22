@@ -31,7 +31,8 @@ Konto has no balance column. Money moves between accounts as entries that sum to
 
 ```console
 $ npm install @konto-ledger/core @konto-ledger/cli postgres zod@3
-$ DATABASE_URL=postgres://... npx @konto-ledger/cli migrate
+$ export DATABASE_URL=postgres://...
+$ npx @konto-ledger/cli migrate
 ```
 
 ```ts
@@ -82,9 +83,9 @@ Snapshots only shorten the sum. They are optional, and can be recomputed from th
 
 **Holds reserve money without moving it.** `hold` lowers what the sender can spend. `commitHold` turns it into a transfer, `rollbackHold` releases it, and a hold with a `ttlMs` stops counting once it expires.
 
-**Any driver.** The engine needs a tagged-template query function and a transaction. `postgres` works as it is. There are adapters for Neon, Vercel Postgres, Prisma and Drizzle in [`packages/adapters`](konto/packages/adapters).
+**Any driver.** The engine needs parameterized queries, JSON parameters, and transactions that stay open between queries. `postgres` works as it is. There are adapters for Neon, Vercel Postgres, Prisma and Drizzle in [`packages/adapters`](konto/packages/adapters). See [adapters](konto/docs/adapters.md).
 
-**Typed metadata.** Describe your metadata with Zod in `konto.config.ts`, and `npx @konto-ledger/cli generate` writes a client that checks it at compile time and at runtime. See [client generation](konto/docs/client-generation.md).
+**Typed metadata.** Describe your metadata with Zod in `konto.config.ts`, and `npx @konto-ledger/cli generate` writes a client that types it, and validates it when you pass any. See [client generation](konto/docs/client-generation.md).
 
 The schema and the concurrency model are described in [docs/architecture.md](konto/docs/architecture.md).
 
@@ -94,12 +95,12 @@ Enforced by PostgreSQL, whoever is writing:
 
 * A journal's entries sum to zero, or the transaction does not commit.
 * Journals and entries cannot be updated, deleted or truncated.
-* An idempotency key is used at most once per account.
+* An idempotency key is used at most once per account for transfers, and once per account for holds.
 
 Enforced by the engine, for writes that go through it:
 
 * `ASSET` and `EXPENSE` accounts do not go below zero, pending holds included.
-* All accounts in a transfer have the same currency.
+* The accounts that a transfer moves money between have the same currency.
 * Amounts are `bigint` from end to end. Numbers are rejected.
 
 The tests run random transfers, holds, commits, releases and snapshots from eight connections at once against a real PostgreSQL, then recompute every balance and every snapshot from the entries. Others try to edit history, and to get an unbalanced journal past the check, as roles that are not superusers.
@@ -118,7 +119,7 @@ An intent expires after 24 hours unless told otherwise, and after 7 days at most
 
 * **One transfer per transaction, if you can.** Several `transferInTx` calls in one transaction lock their accounts one transfer after another. Two such transactions can deadlock. PostgreSQL then aborts one of them, and you have to retry it.
 * **A busy account is a queue.** Transfers that touch the same account run one after another.
-* **Nothing takes snapshots for you.** Without them, reading a balance sums all of the account's entries.
+* **Snapshots are off until you turn them on.** Without them, reading a balance sums all of the account's entries. [`snapshot-daemon.ts`](konto/packages/core/scripts/snapshot-daemon.ts) is a script that takes them.
 * **One currency per transfer.** There is no exchange.
 * **`READ COMMITTED` only.** Stricter isolation levels are not supported.
 * **The generated client is behind the core.** It has no functions for intents, and its type for `createAccount` lacks `name` and `currency`. Use the core for both.

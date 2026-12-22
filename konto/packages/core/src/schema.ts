@@ -9,13 +9,16 @@ export const jsonSchema: z.ZodType<Json> = z.lazy(() =>
   z.union([literalSchema, z.array(jsonSchema), z.record(jsonSchema)]),
 );
 
+// PostgreSQL returns ids in lower case, and the engine compares against those.
+const accountIdSchema = z.string().uuid().toLowerCase();
+
 export const TransferPayloadSchema = z.object({
-  accountId: z.string().uuid(),
+  accountId: accountIdSchema,
   idempotencyKey: z.string().max(100).optional(),
   entries: z
     .array(
       z.object({
-        accountId: z.string().uuid(),
+        accountId: accountIdSchema,
         amount: z.bigint(), // Rejects floats and standard numbers entirely
       }),
     )
@@ -28,8 +31,8 @@ export type TransferPayload = z.infer<typeof TransferPayloadSchema>;
 
 export const HoldPayloadSchema = z.object({
   idempotencyKey: z.string().max(100).optional(),
-  accountId: z.string().uuid(),
-  recipientId: z.string().uuid(),
+  accountId: accountIdSchema,
+  recipientId: accountIdSchema,
   amount: z.bigint(),
   ttlMs: z.number().int().positive().optional(),
   metadata: z.record(jsonSchema).optional(),

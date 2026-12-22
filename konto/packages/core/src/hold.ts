@@ -51,7 +51,7 @@ export async function hold(
 
     // Idempotency check scoped to account, under its lock so that simultaneous requests
     // with the same key see each other
-    if (parsed.idempotencyKey) {
+    if (parsed.idempotencyKey !== undefined) {
       const existing = await tx<{ id: string }[]>`
         SELECT id FROM konto_holds
         WHERE account_id = ${parsed.accountId} AND idempotency_key = ${parsed.idempotencyKey}

@@ -224,20 +224,32 @@ describe("Konto Core Engine", () => {
     })).resolves.toHaveProperty("journalId");
   });
 
-  it("accepts an owner spelled in upper case", async () => {
+  it("accepts an owner and a debit spelled in upper case", async () => {
     const { a, b } = await setupAccounts(100n);
     await expect(transfer(sql as any, {
       accountId: a.toUpperCase(),
-      entries: [{ accountId: a, amount: -1n }, { accountId: b, amount: 1n }],
+      entries: [{ accountId: a.toUpperCase(), amount: -1n }, { accountId: b, amount: 1n }],
     })).resolves.toHaveProperty("journalId");
   });
 
-  it("rejects all but one of several simultaneous transfers with the same key", async () => {
+  it("rejects an account listed twice, also when it is spelled in two ways", async () => {
+    const { a, b } = await setupAccounts(100n);
+    await expect(transfer(sql as any, {
+      accountId: a,
+      entries: [
+        { accountId: a, amount: -100n },
+        { accountId: b, amount: 50n },
+        { accountId: b.toUpperCase(), amount: 50n },
+      ],
+    })).rejects.toThrow("duplicate account id");
+  });
+
+  it.each(["simultaneous", ""])("rejects all but one of several simultaneous transfers with the key %j", async (idempotencyKey) => {
     const { a, b } = await setupAccounts(1000n);
     const results = await Promise.allSettled(Array.from({ length: 5 }, () =>
       transfer(sql as any, {
         accountId: a,
-        idempotencyKey: "simultaneous",
+        idempotencyKey,
         entries: [{ accountId: a, amount: -50n }, { accountId: b, amount: 50n }],
       })));
 
