@@ -30,7 +30,7 @@ Konto has no balance column. Money moves between accounts as entries that sum to
 ## Getting started
 
 ```console
-$ npm install @konto-ledger/core @konto-ledger/cli postgres zod@3
+$ npm install @konto-ledger/core @konto-ledger/cli postgres zod
 $ export DATABASE_URL=postgres://...
 $ npx @konto-ledger/cli migrate
 ```
